@@ -4,7 +4,7 @@
 // - Recursos con hash (JS/CSS/fuentes/iconos): primero la caché.
 // Los datos del equipo NO pasan por aquí: viven en el navegador (localStorage
 // e IndexedDB) y no se envían a ningún sitio.
-const CACHE = 'nexo-v2'
+const CACHE = 'nexo-v3'
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((r) => { const c = r.clone(); caches.open(CACHE).then((ca) => ca.put('./', c)); return r }).catch(() => caches.match('./').then((r) => r || caches.match(req))))
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then((r) => { const c = r.clone(); caches.open(CACHE).then((ca) => ca.put('./', c)); return r }).catch(() => caches.match('./').then((r) => r || caches.match(req))))
     return
   }
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => {
