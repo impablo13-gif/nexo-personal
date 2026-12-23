@@ -4,25 +4,26 @@
 // - Recursos con hash (JS/CSS/fuentes/iconos): primero la caché.
 // Los datos del equipo NO pasan por aquí: viven en el navegador (localStorage
 // e IndexedDB) y no se envían a ningún sitio.
-const CACHE = 'nexo-v3'
+importScripts('pabellon-assets.js')
+const PREFIJO = 'nexo-pabellon:' + self.registration.scope + ':'
+const CACHE = PREFIJO + self.NEXO_PABELLON.version
+const SHELL = new URL('./', self.registration.scope).href
 
-self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(self.NEXO_PABELLON.archivos.map((f) => new Request(new URL(f, SHELL), { cache: 'reload' })))))
+})
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('nexo-v') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()))
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIJO) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()))
 })
 
 self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return
-  if (new URL(req.url).pathname.includes('/session-studio/')) return // tiene su propio service worker
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then((r) => { const c = r.clone(); caches.open(CACHE).then((ca) => ca.put('./', c)); return r }).catch(() => caches.match('./').then((r) => r || caches.match(req))))
+    e.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => caches.open(CACHE).then((c) => c.match(SHELL))))
     return
   }
-  e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => {
-    if (r.ok && /\.(js|css|woff2?|png|svg|webmanifest)$/.test(new URL(req.url).pathname)) { const c = r.clone(); caches.open(CACHE).then((ca) => ca.put(req, c)) }
-    return r
-  })))
+  e.respondWith(caches.open(CACHE).then((c) => c.match(req)).then((hit) => hit || fetch(req)))
 })
 
 // Avisos programados (best effort): si el navegador permite la
